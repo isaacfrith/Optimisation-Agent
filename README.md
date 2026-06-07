@@ -1,3 +1,14 @@
+---
+title: Optimization Agent
+emoji: 🎯
+colorFrom: blue
+colorTo: purple
+sdk: streamlit
+sdk_version: 1.40.0
+app_file: src/ui/app.py
+pinned: false
+---
+
 # OR-Tools & LangGraph Optimization System
 
 Multi-agent orchestration that pairs LangGraph LLM nodes with deterministic Google OR-Tools solving and a Streamlit UI.
