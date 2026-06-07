@@ -5,8 +5,12 @@ import uuid
 import pandas as pd
 import streamlit as st
 from dotenv import load_dotenv
+import sys
 from pathlib import Path
 from dotenv import load_dotenv
+
+# Add 'src' to the Python path so it works in Hugging Face Spaces
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
