@@ -1,79 +1,43 @@
-"""LangGraph StateGraph wiring."""
-
-from __future__ import annotations
+"""LangGraph StateGraph wiring using create_react_agent."""
 
 import os
-from typing import Any, Literal
+from langchain_google_genai import ChatGoogleGenerativeAI
+from langgraph.prebuilt import create_react_agent
+from langgraph.checkpoint.memory import MemorySaver
 
-from langgraph.graph import END, StateGraph
-
-from agents.coder import coder_node
-from agents.formulator import formulator_node
-from agents.reporter import reporter_node
-from agents.reviewer import reviewer_node
 from graph.state import OptimizationState
-from solver_sandbox.executor import execute_solver_script
+from tools.optimization_tools import analyze_data, run_optimization
 from utils.observability import get_logger
 
 logger = get_logger(__name__)
 
-MAX_RETRIES = int(os.getenv("MAX_SOLVER_RETRIES", "3"))
-
-
-def executor_node(state: OptimizationState) -> dict[str, Any]:
-    code = state.get("generated_code", "")
-    if not code:
-        return {
-            "solver_output": "No generated code to execute.",
-            "solver_status": "error",
-        }
-
-    logger.info("Executor: running OR-Tools script")
-    output, status = execute_solver_script(code)
-    return {"solver_output": output, "solver_status": status}
-
-
-def _route_after_executor(
-    state: OptimizationState,
-) -> Literal["reviewer", "reporter"]:
-    status = state.get("solver_status", "error")
-    error_count = int(state.get("error_count", 0))
-
-    if status in ("error", "infeasible") and error_count < MAX_RETRIES:
-        return "reviewer"
-    return "reporter"
-
-
 def build_optimization_graph():
-    graph = StateGraph(OptimizationState)
-
-    graph.add_node("formulator", formulator_node)
-    graph.add_node("coder", coder_node)
-    graph.add_node("executor", executor_node)
-    graph.add_node("reviewer", reviewer_node)
-    graph.add_node("reporter", reporter_node)
-
-    graph.set_entry_point("formulator")
-    graph.add_edge("formulator", "coder")
-    graph.add_edge("coder", "executor")
-    graph.add_conditional_edges(
-        "executor",
-        _route_after_executor,
-        {"reviewer": "reviewer", "reporter": "reporter"},
+    llm = ChatGoogleGenerativeAI(
+        model=os.getenv("GEMINI_MODEL", "gemini-2.5-pro"),
+        temperature=0
     )
-    graph.add_edge("reviewer", "coder")
-    graph.add_edge("reporter", END)
-
-    return graph.compile()
-
-
-def run_optimization(initial_state: OptimizationState) -> OptimizationState:
-    app = build_optimization_graph()
-    result = app.invoke(
-        {
-            "error_count": 0,
-            "chat_history": initial_state.get("chat_history", []),
-            **initial_state,
-        }
+    tools = [analyze_data, run_optimization]
+    
+    system_prompt = (
+        "You are an expert Operations Research Optimization Agent. "
+        "Your goal is to help the user solve optimization problems (scheduling, routing, assignment) using OR-Tools. "
+        "Interact with the user to understand their problem. Ask for variables, constraints, and their objective. "
+        "If they upload data, use analyze_data to inspect it. "
+        "Once you have enough information, use run_optimization to formulate and solve the problem. "
+        "After solving, present the results clearly to the user, and show them the formulation."
     )
-    return result
+    
+    # We use create_react_agent with the custom OptimizationState
+    # and a MemorySaver to keep track of chat history.
+    memory = MemorySaver()
+    app = create_react_agent(
+        llm, 
+        tools=tools, 
+        prompt=system_prompt,
+        state_schema=OptimizationState,
+        checkpointer=memory
+    )
+    return app
+
+# Singleton-like instance for Streamlit to use
+optimization_app = build_optimization_graph()

@@ -7,7 +7,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
-from agents.formulator import _heuristic_model
+from utils.heuristic import _heuristic_model
 from solver_sandbox.executor import execute_solver_script
 from solver_sandbox.templates.cpsat_assignment import render_cpsat_assignment
 from solver_sandbox.templates.routing_vrp import render_routing_vrp
