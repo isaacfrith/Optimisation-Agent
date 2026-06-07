@@ -27,15 +27,11 @@ def build_optimization_graph():
         "After solving, present the results clearly to the user, and show them the formulation."
     )
     
-    # We use create_react_agent with the custom OptimizationState
-    # and a MemorySaver to keep track of chat history.
-    memory = MemorySaver()
     app = create_react_agent(
         llm, 
         tools=tools, 
         prompt=system_prompt,
-        state_schema=OptimizationState,
-        checkpointer=memory
+        state_schema=OptimizationState
     )
     return app
 

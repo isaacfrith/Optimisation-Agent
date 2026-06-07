@@ -106,45 +106,18 @@ def main():
 
         # Build state input for langgraph
         input_state = {
-            "messages": [HumanMessage(content=prompt)],
+            "messages": st.session_state.messages,
             "raw_data": st.session_state.raw_data
         }
 
         with st.chat_message("assistant"):
             with st.spinner("Thinking..."):
-                response = optimization_app.invoke(input_state, config)
+                response = optimization_app.invoke(input_state)
                 
-                # We need to sync our session_state.messages with the final graph state
-                # because the graph handles the appending of AI and Tool messages.
-                # However, for Streamlit rendering, we just want to grab the new messages.
-                new_messages = response["messages"][len(st.session_state.messages):]
-                
-                for msg in new_messages:
-                    st.session_state.messages.append(msg)
-                    if isinstance(msg, AIMessage):
-                        text_to_show = extract_text(msg.content)
-                        if text_to_show.strip():
-                            st.write(text_to_show)
-                        if msg.tool_calls:
-                            for tc in msg.tool_calls:
-                                with st.expander(f"Tool Call: {tc['name']}"):
-                                    st.json(tc["args"])
-                    elif isinstance(msg, ToolMessage):
-                        try:
-                            data = json.loads(msg.content)
-                            if "generated_code" in data:
-                                st.success("Optimization Run Complete")
-                                if "objective" in data and data["objective"] is not None:
-                                    st.metric("Objective", data["objective"])
-                                with st.expander("Generated Python Code", expanded=False):
-                                    st.code(data["generated_code"], language="python")
-                                with st.expander("Solver Log", expanded=False):
-                                    st.code(data["stdout"], language="text")
-                            else:
-                                st.json(data)
-                        except:
-                            with st.expander("Tool Result"):
-                                st.write(msg.content)
+                # Update session state with the entire new graph state
+                st.session_state.messages = response["messages"]
+        
+        st.rerun()
 
 if __name__ == "__main__":
     main()
